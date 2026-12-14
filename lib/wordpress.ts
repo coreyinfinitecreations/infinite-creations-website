@@ -2,7 +2,7 @@
 // Used to fetch data from a WordPress site using the WordPress REST API
 // Types are imported from `wp.d.ts`
 
-import querystring from 'query-string'
+import querystring from "query-string";
 
 import {
   Post,
@@ -13,186 +13,174 @@ import {
   FeaturedMedia,
 } from "./wordpress.d";
 
-// WordPress Config
-
 const baseUrl = process.env.WORDPRESS_URL;
 
 function getUrl(path: string, query?: Record<string, any>) {
-    const params = query ? querystring.stringify(query) : null
-  
-    return `${baseUrl}${path}${params ? `?${params}` : ""}`
+  const params = query ? querystring.stringify(query) : null;
+  return `${baseUrl}${path}${params ? `?${params}` : ""}`;
 }
 
-// WordPress Functions
+async function wpGet<T>(
+  path: string,
+  query: Record<string, any> | undefined,
+  fallback: T
+): Promise<T> {
+  if (!baseUrl) return fallback;
+  try {
+    const response = await fetch(getUrl(path, query), {
+      next: { revalidate: 3600 },
+    });
+    if (!response.ok) return fallback;
+    return (await response.json()) as T;
+  } catch {
+    return fallback;
+  }
+}
 
 export async function getAllPosts(filterParams?: {
   author?: string;
   tag?: string;
   category?: string;
-}): Promise<Post[]> {  
-  const url = getUrl("/wp-json/wp/v2/posts", { author: filterParams?.author, tags: filterParams?.tag, categories: filterParams?.category });
-  const response = await fetch(url);
-  const posts: Post[] = await response.json();
-  return posts;
+}): Promise<Post[]> {
+  const posts = await wpGet<Post[]>("/wp-json/wp/v2/posts", {
+    author: filterParams?.author,
+    tags: filterParams?.tag,
+    categories: filterParams?.category,
+  }, []);
+  return Array.isArray(posts) ? posts : [];
 }
 
 export async function getPostById(id: number): Promise<Post> {
-  const url = getUrl(`/wp-json/wp/v2/posts/${id}`);
-  const response = await fetch(url);
-  const post: Post = await response.json();
-  return post;
+  return wpGet<Post>(`/wp-json/wp/v2/posts/${id}`, undefined, {} as Post);
 }
 
 export async function getPostBySlug(slug: string): Promise<Post> {
-  const url = getUrl("/wp-json/wp/v2/posts", { slug });
-  const response = await fetch(url);
-  const post: Post[] = await response.json();
+  const post = await wpGet<Post[]>("/wp-json/wp/v2/posts", { slug }, []);
   return post[0];
 }
 
 export async function getAllCategories(): Promise<Category[]> {
-  const url = getUrl("/wp-json/wp/v2/categories");
-  const response = await fetch(url);
-  const categories: Category[] = await response.json();
-  return categories;
+  const categories = await wpGet<Category[]>(
+    "/wp-json/wp/v2/categories",
+    undefined,
+    []
+  );
+  return Array.isArray(categories) ? categories : [];
 }
 
 export async function getCategoryById(id: number): Promise<Category> {
-  const url = getUrl(`/wp-json/wp/v2/categories/${id}`);
-  const response = await fetch(url);
-  const category: Category = await response.json();
-  return category;
+  return wpGet<Category>(
+    `/wp-json/wp/v2/categories/${id}`,
+    undefined,
+    {} as Category
+  );
 }
 
 export async function getCategoryBySlug(slug: string): Promise<Category> {
-  const url = getUrl("/wp-json/wp/v2/categories", { slug });
-  const response = await fetch(url);
-  const category: Category[] = await response.json();
+  const category = await wpGet<Category[]>(
+    "/wp-json/wp/v2/categories",
+    { slug },
+    []
+  );
   return category[0];
 }
 
 export async function getPostsByCategory(categoryId: number): Promise<Post[]> {
-  const url = getUrl("/wp-json/wp/v2/posts", { categories:  categoryId });
-  const response = await fetch(url);
-  const posts: Post[] = await response.json();
-  return posts;
+  const posts = await wpGet<Post[]>(
+    "/wp-json/wp/v2/posts",
+    { categories: categoryId },
+    []
+  );
+  return Array.isArray(posts) ? posts : [];
 }
 
 export async function getPostsByTag(tagId: number): Promise<Post[]> {
-  const url = getUrl("/wp-json/wp/v2/posts", { tags:  tagId });
-  const response = await fetch(url);
-  const posts: Post[] = await response.json();
-  return posts;
+  const posts = await wpGet<Post[]>("/wp-json/wp/v2/posts", { tags: tagId }, []);
+  return Array.isArray(posts) ? posts : [];
 }
 
 export async function getTagsByPost(postId: number): Promise<Tag[]> {
-  const url = getUrl("/wp-json/wp/v2/tags", { post:  postId });
-  const response = await fetch(url);
-  const tags: Tag[] = await response.json();
-  return tags;
+  const tags = await wpGet<Tag[]>("/wp-json/wp/v2/tags", { post: postId }, []);
+  return Array.isArray(tags) ? tags : [];
 }
 
 export async function getAllTags(): Promise<Tag[]> {
-  const url = getUrl("/wp-json/wp/v2/tags");
-  const response = await fetch(url);
-  const tags: Tag[] = await response.json();
-  return tags;
+  const tags = await wpGet<Tag[]>("/wp-json/wp/v2/tags", undefined, []);
+  return Array.isArray(tags) ? tags : [];
 }
 
 export async function getTagById(id: number): Promise<Tag> {
-  const url = getUrl(`/wp-json/wp/v2/tags/${id}`);
-  const response = await fetch(url);
-  const tag: Tag = await response.json();
-  return tag;
+  return wpGet<Tag>(`/wp-json/wp/v2/tags/${id}`, undefined, {} as Tag);
 }
 
 export async function getTagBySlug(slug: string): Promise<Tag> {
-  const url = getUrl("/wp-json/wp/v2/tags", { slug });
-  const response = await fetch(url);
-  const tag: Tag[] = await response.json();
+  const tag = await wpGet<Tag[]>("/wp-json/wp/v2/tags", { slug }, []);
   return tag[0];
 }
 
 export async function getAllPages(): Promise<Page[]> {
-  const url = getUrl("/wp-json/wp/v2/pages");
-  const response = await fetch(url);
-  const pages: Page[] = await response.json();
-  return pages;
+  const pages = await wpGet<Page[]>("/wp-json/wp/v2/pages", undefined, []);
+  return Array.isArray(pages) ? pages : [];
 }
 
 export async function getPageById(id: number): Promise<Page> {
-  const url = getUrl(`/wp-json/wp/v2/pages/${id}`);
-  const response = await fetch(url);
-  const page: Page = await response.json();
-  return page;
+  return wpGet<Page>(`/wp-json/wp/v2/pages/${id}`, undefined, {} as Page);
 }
 
 export async function getPageBySlug(slug: string): Promise<Page> {
-  const url = getUrl("/wp-json/wp/v2/pages", { slug });
-  const response = await fetch(url);
-  const page: Page[] = await response.json();
+  const page = await wpGet<Page[]>("/wp-json/wp/v2/pages", { slug }, []);
   return page[0];
 }
 
 export async function getAllAuthors(): Promise<Author[]> {
-  const url = getUrl("/wp-json/wp/v2/users");
-  const response = await fetch(url);
-  const authors: Author[] = await response.json();
-  return authors;
+  const authors = await wpGet<Author[]>("/wp-json/wp/v2/users", undefined, []);
+  return Array.isArray(authors) ? authors : [];
 }
 
 export async function getAuthorById(id: number): Promise<Author> {
-  const url = getUrl(`/wp-json/wp/v2/users/${id}`);
-  const response = await fetch(url);
-  const author: Author = await response.json();
-  return author;
+  return wpGet<Author>(`/wp-json/wp/v2/users/${id}`, undefined, {} as Author);
 }
 
 export async function getAuthorBySlug(slug: string): Promise<Author> {
-  const url = getUrl("/wp-json/wp/v2/users", { slug });
-  const response = await fetch(url);
-  const author: Author[] = await response.json();
+  const author = await wpGet<Author[]>("/wp-json/wp/v2/users", { slug }, []);
   return author[0];
 }
 
 export async function getPostsByAuthor(authorId: number): Promise<Post[]> {
-  const url = getUrl("/wp-json/wp/v2/posts", { author: authorId });
-  const response = await fetch(url);
-  const posts: Post[] = await response.json();
-  return posts;
+  const posts = await wpGet<Post[]>(
+    "/wp-json/wp/v2/posts",
+    { author: authorId },
+    []
+  );
+  return Array.isArray(posts) ? posts : [];
 }
 
 export async function getPostsByAuthorSlug(
   authorSlug: string
 ): Promise<Post[]> {
   const author = await getAuthorBySlug(authorSlug);
-  const url = getUrl("/wp-json/wp/v2/posts", { author: author.id });
-  const response = await fetch(url);
-  const posts: Post[] = await response.json();
-  return posts;
+  if (!author?.id) return [];
+  return getPostsByAuthor(author.id);
 }
 
 export async function getPostsByCategorySlug(
   categorySlug: string
 ): Promise<Post[]> {
   const category = await getCategoryBySlug(categorySlug);
-  const url = getUrl("/wp-json/wp/v2/posts", { categories: category.id });
-  const response = await fetch(url);
-  const posts: Post[] = await response.json();
-  return posts;
+  if (!category?.id) return [];
+  return getPostsByCategory(category.id);
 }
 
 export async function getPostsByTagSlug(tagSlug: string): Promise<Post[]> {
   const tag = await getTagBySlug(tagSlug);
-  const url = getUrl("/wp-json/wp/v2/posts", { tags: tag.id });
-  const response = await fetch(url);
-  const posts: Post[] = await response.json();
-  return posts;
+  if (!tag?.id) return [];
+  return getPostsByTag(tag.id);
 }
 
 export async function getFeaturedMediaById(id: number): Promise<FeaturedMedia> {
-  const url = getUrl(`/wp-json/wp/v2/media/${id}`);
-  const response = await fetch(url);
-  const featuredMedia: FeaturedMedia = await response.json();
-  return featuredMedia;
+  return wpGet<FeaturedMedia>(
+    `/wp-json/wp/v2/media/${id}`,
+    undefined,
+    {} as FeaturedMedia
+  );
 }
